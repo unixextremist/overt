@@ -2,13 +2,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <ctype.h>
 
-void loading(){
-    const char *s[]={".","..","..."};
-    for(int i=0;i<9;i++){
-        printf("\r%-3s",s[i%3]); fflush(stdout); sleep(1);
-    }
-    printf("\r   \r\n");
+void trim(char *str) {
+    char *start = str;
+    while(*start && isspace(*start)) start++;
+    char *end = str + strlen(str) - 1;
+    while(end > str && isspace(*end)) end--;
+    *(end + 1) = '\0';
+    if(start != str) memmove(str, start, strlen(start) + 1);
 }
 
 int main(){
@@ -18,14 +20,34 @@ int main(){
         l[strcspn(l,"\n")]=0;
         if(!(c=strtok(l," ")))continue;
         a=strtok(NULL,"");
+        if(a) trim(a);
         if(!strcmp(c,"help"))printf("search <query>\nwatch <url>\ndownload <url>\nquit\n");
         else if(!strcmp(c,"search")&&a){
-            loading();
             char cmd[1024];
-            snprintf(cmd,sizeof(cmd),"yt-dlp \"ytsearch5:%s\" --print \"%%(title)s\\nChannel - %%(channel)s\\nLink - %%(webpage_url)s\\n\" 2>/dev/null | sed G",a);
-            system(cmd);
-            printf("\nContinue? (\033[32my\033[0m/\033[31mn\033[0m): ");
-            char r[8];fgets(r,sizeof(r),stdin);
+            snprintf(cmd,sizeof(cmd),"yt-dlp \"ytsearch9:%s\" --print \"%%(title)s Channel - %%(channel)s Link - %%(webpage_url)s\" 2>/dev/null",a);
+            FILE *fp = popen(cmd, "r");
+            if(fp){
+                char line[512];
+                int count = 0;
+                while(fgets(line,sizeof(line),fp)){
+                    line[strcspn(line,"\n")]=0;
+                    printf("%s\n\n",line);
+                    count++;
+                    if(count % 3 == 0 && count < 9){
+                        printf("Continue? (\033[32my\033[0m/\033[31mn\033[0m): ");
+                        char r[256];
+                        if(fgets(r,sizeof(r),stdin)){
+                            // Clear any remaining input in stdin
+                            if(!strchr(r,'\n')){
+                                int ch;
+                                while((ch=getchar())!='\n'&&ch!=EOF);
+                            }
+                            if(r[0]=='n'||r[0]=='N')break;
+                        }
+                    }
+                }
+                pclose(fp);
+            }
         }
         else if(!strcmp(c,"watch")&&a){
             char cmd[512];
